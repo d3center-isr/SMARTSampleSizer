@@ -229,12 +229,12 @@ calculate_power_stage1 <- function(design,
 {
   if(has_baseline == "yes"){
     q <- 4
-    const <- stdeffsize*sqrt((target_sample_size*(1/(1 - prob_missing))) / (q * (1 - rho^2))) - qnorm(1 - alpha_test/2)
+    const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q * (1 - rho^2))) - qnorm(1 - alpha_test/2)
     value_power <- pnorm(const)
   }else{
     rho <- NA
     q <- 4
-    const <- stdeffsize*sqrt((target_sample_size*(1/(1 - prob_missing))) / (q)) - qnorm(1 - alpha_test/2)
+    const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q)) - qnorm(1 - alpha_test/2)
     value_power <- pnorm(const)
   }
   
@@ -268,12 +268,12 @@ calculate_power_design1_stage2nonresp <- function(design,
 {
   if(has_baseline == "yes"){
     q <- 4/(1 - response_probability)
-    const <- stdeffsize*sqrt((target_sample_size*(1/(1 - prob_missing))) / (q * (1 - rho^2))) - qnorm(1 - alpha_test/2)
+    const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q * (1 - rho^2))) - qnorm(1 - alpha_test/2)
     value_power <- pnorm(const)
   }else{
     rho <- NA
     q <- 4/(1 - response_probability)
-    const <- stdeffsize*sqrt((target_sample_size*(1/(1 - prob_missing))) / (q)) - qnorm(1 - alpha_test/2)
+    const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q)) - qnorm(1 - alpha_test/2)
     value_power <- pnorm(const)
   }
   
@@ -307,12 +307,12 @@ calculate_power_design1_stage2resp <- function(design,
 {
   if(has_baseline == "yes"){
     q <- 4/response_probability
-    const <- stdeffsize*sqrt((target_sample_size*(1/(1 - prob_missing))) / (q * (1 - rho^2))) - qnorm(1 - alpha_test/2)
+    const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q * (1 - rho^2))) - qnorm(1 - alpha_test/2)
     value_power <- pnorm(const)
   }else{
     rho <- NA
     q <- 4/response_probability
-    const <- stdeffsize*sqrt((target_sample_size*(1/(1 - prob_missing))) / (q)) - qnorm(1 - alpha_test/2)
+    const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q)) - qnorm(1 - alpha_test/2)
     value_power <- pnorm(const)
   }
   
@@ -346,12 +346,12 @@ calculate_power_design2_stage2nonresp <- function(design,
 {
   if(has_baseline == "yes"){
     q <- 4/(1 - response_probability)
-    const <- stdeffsize*sqrt((target_sample_size*(1/(1 - prob_missing))) / (q * (1 - rho^2))) - qnorm(1 - alpha_test/2)
+    const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q * (1 - rho^2))) - qnorm(1 - alpha_test/2)
     value_power <- pnorm(const)
   }else{
     rho <- NA
     q <- 4/(1 - response_probability)
-    const <- stdeffsize*sqrt((target_sample_size*(1/(1 - prob_missing))) / (q)) - qnorm(1 - alpha_test/2)
+    const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q)) - qnorm(1 - alpha_test/2)
     value_power <- pnorm(const)
   }
   
@@ -385,12 +385,12 @@ calculate_power_design3_stage2nonresp <- function(design,
 {
   if(has_baseline == "yes"){
     q <- 8/(1 - response_probability)
-    const <- stdeffsize*sqrt((target_sample_size*(1/(1 - prob_missing))) / (q * (1 - rho^2))) - qnorm(1 - alpha_test/2)
+    const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q * (1 - rho^2))) - qnorm(1 - alpha_test/2)
     value_power <- pnorm(const)
   }else{
     rho <- NA
     q <- 8/(1 - response_probability)
-    const <- stdeffsize*sqrt((target_sample_size*(1/(1 - prob_missing))) / (q)) - qnorm(1 - alpha_test/2)
+    const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q)) - qnorm(1 - alpha_test/2)
     value_power <- pnorm(const)
   }
   
@@ -1044,7 +1044,7 @@ server <- function(input, output, session) {
     
     paste(paste("SMART Design: ", smart_design_text, sep = ""),
           paste("Aim: ", aim_text, sep = ""),
-          paste("Target Power: ", list_output$dat_input_and_output$Power, sep = ""),
+          paste("Target Power: ", round(list_output$dat_input_and_output$Power*100,0), "%", sep = ""),
           paste("Effect Size (Cohen's d): ", list_output$dat_input_and_output$CohensD, sep = ""),
           paste("Type I Error Rate: ", round(list_output$dat_input_and_output$TypeOneErrorRate*100, 0), "%", sep = ""),
           paste("Proportion Responders: ", round(list_output$dat_input_and_output$ResponseProbability*100, 0), "%", sep = ""),
