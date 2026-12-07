@@ -5,6 +5,14 @@ library(DT)
 library(dplyr)
 
 #############################################################################
+# Define helper functions
+#############################################################################
+
+round_to <- function(x, multiple) {
+  ceiling(x/multiple) * multiple
+}
+
+#############################################################################
 # Define functions for calculating sample size
 #############################################################################
 
@@ -16,20 +24,56 @@ calculate_sample_size_stage1 <- function(design,
                                          response_probability,
                                          has_baseline,
                                          rho,
-                                         prob_missing)
+                                         prob_missing,
+                                         z_statistic = FALSE)
 {
-  if(has_baseline == "yes"){
-    q <- 4
-    const <- (qnorm(1 - alpha_test/2) + qnorm(target_power))/stdeffsize
-    value_sample_size <- (const^2)*q*(1 - rho^2)*(1/(1 - prob_missing))
+  if(z_statistic == TRUE){
+    if(has_baseline == "yes"){
+      q <- 4
+      const <- (qnorm(1 - alpha_test/2) + qnorm(target_power))/stdeffsize
+      value_sample_size <- (const^2)*q*(1 - rho^2)*(1/(1 - prob_missing))
+    }else{
+      rho <- NA
+      q <- 4
+      const <- (qnorm(1 - alpha_test/2) + qnorm(target_power))/stdeffsize
+      value_sample_size <- (const^2)*q*(1/(1 - prob_missing))
+    }
   }else{
-    rho <- NA
-    q <- 4
-    const <- (qnorm(1 - alpha_test/2) + qnorm(target_power))/stdeffsize
-    value_sample_size <- (const^2)*q*(1/(1 - prob_missing))
+    if(has_baseline == "yes"){
+      result <- power.t.test(
+        n = NULL,                   # Leave NULL to solve for sample size
+        delta = stdeffsize,         # Standardized difference in means
+        sd = sqrt(1 - rho^2),       # We need to adjust for pre-test
+        sig.level = alpha_test,     # Significance level (Type I error rate, alpha)
+        power = target_power,       # Statistical power (1 - Type II error rate, beta)
+        type = "two.sample",        # Independent two-sample t-test
+        alternative = "two.sided"   # Two-sided test
+      )
+      
+      value_sample_size <- 2*(result$n)*(1/(1 - prob_missing))
+    }else{
+      rho <- NA
+      
+      result <- power.t.test(
+        n = NULL,                   # Leave NULL to solve for sample size
+        delta = stdeffsize,         # Standardized difference in means
+        sd = 1.0,                   # Common standard deviation (it does not really matter what value we set this argument to be)
+        sig.level = alpha_test,     # Significance level (Type I error rate, alpha)
+        power = target_power,       # Statistical power (1 - Type II error rate, beta)
+        type = "two.sample",        # Independent two-sample t-test
+        alternative = "two.sided"   # Two-sided test
+      )
+      
+      value_sample_size <- 2*(result$n)*(1/(1 - prob_missing))
+    }
   }
   
   value_sample_size <- ceiling(value_sample_size)
+  # Note that for the comparison of first-stage options, 
+  # Dr. Kidwell's app leaves an odd sample size estimate odd 
+  # while we round up to the nearest multiple of 2.
+  # Dr. Kidwell's app: https://umich-biostat-smartsize.share.connect.posit.cloud/
+  value_sample_size <- round_to(x = value_sample_size, multiple = 2)
   
   # We save inputs and output to facilitate checking whether the reactivity of
   # the app is functioning as expected
@@ -57,20 +101,56 @@ calculate_sample_size_design1_stage2nonresp <- function(design,
                                                         response_probability,
                                                         has_baseline,
                                                         rho,
-                                                        prob_missing)
+                                                        prob_missing,
+                                                        z_statistic = FALSE)
 {
-  if(has_baseline == "yes"){
-    q <- 4/(1 - response_probability)
-    const <- (qnorm(1 - alpha_test/2) + qnorm(target_power))/stdeffsize
-    value_sample_size <- (const^2)*q*(1 - rho^2)*(1/(1 - prob_missing))
+  if(z_statistic == TRUE){
+    if(has_baseline == "yes"){
+      q <- 4/(1 - response_probability)
+      const <- (qnorm(1 - alpha_test/2) + qnorm(target_power))/stdeffsize
+      value_sample_size <- (const^2)*q*(1 - rho^2)*(1/(1 - prob_missing))
+    }else{
+      rho <- NA
+      q <- 4/(1 - response_probability)
+      const <- (qnorm(1 - alpha_test/2) + qnorm(target_power))/stdeffsize
+      value_sample_size <- (const^2)*q*(1/(1 - prob_missing))
+    }
   }else{
-    rho <- NA
-    q <- 4/(1 - response_probability)
-    const <- (qnorm(1 - alpha_test/2) + qnorm(target_power))/stdeffsize
-    value_sample_size <- (const^2)*q*(1/(1 - prob_missing))
+    if(has_baseline == "yes"){
+      result <- power.t.test(
+        n = NULL,                   # Leave NULL to solve for sample size
+        delta = stdeffsize,         # Standardized difference in means
+        sd = sqrt(1 - rho^2),       # We need to adjust for pre-test
+        sig.level = alpha_test,     # Significance level (Type I error rate, alpha)
+        power = target_power,       # Statistical power (1 - Type II error rate, beta)
+        type = "two.sample",        # Independent two-sample t-test
+        alternative = "two.sided"   # Two-sided test
+      )
+      
+      value_sample_size <- 2*(result$n)*(1/(1 - response_probability))*(1/(1 - prob_missing))
+      
+    }else{
+      rho <- NA
+      
+      result <- power.t.test(
+        n = NULL,                   # Leave NULL to solve for sample size
+        delta = stdeffsize,         # Standardized difference in means
+        sd = 1,                     # We need to adjust for pre-test
+        sig.level = alpha_test,     # Significance level (Type I error rate, alpha)
+        power = target_power,       # Statistical power (1 - Type II error rate, beta)
+        type = "two.sample",        # Independent two-sample t-test
+        alternative = "two.sided"   # Two-sided test
+      )
+      
+      value_sample_size <- 2*(result$n)*(1/(1 - response_probability))*(1/(1 - prob_missing))
+    }
   }
   
   value_sample_size <- ceiling(value_sample_size)
+  # Note that for the comparison of second-stage options in Design 1,
+  # Dr. Kidwell's app also rounds up o the nearest multiple of 2
+  # Dr. Kidwell's app: https://umich-biostat-smartsize.share.connect.posit.cloud/
+  value_sample_size <- round_to(x = value_sample_size, multiple = 2)
   
   # We save inputs and output to facilitate checking whether the reactivity of
   # the app is functioning as expected
@@ -98,20 +178,56 @@ calculate_sample_size_design1_stage2resp <- function(design,
                                                      response_probability,
                                                      has_baseline,
                                                      rho,
-                                                     prob_missing)
+                                                     prob_missing,
+                                                     z_statistic = FALSE)
 {
-  if(has_baseline == "yes"){
-    q <- 4/response_probability
-    const <- (qnorm(1 - alpha_test/2) + qnorm(target_power))/stdeffsize
-    value_sample_size <- (const^2)*q*(1 - rho^2)*(1/(1 - prob_missing))
+  if(z_statistic == TRUE){
+    if(has_baseline == "yes"){
+      q <- 4/response_probability
+      const <- (qnorm(1 - alpha_test/2) + qnorm(target_power))/stdeffsize
+      value_sample_size <- (const^2)*q*(1 - rho^2)*(1/(1 - prob_missing))
+    }else{
+      rho <- NA
+      q <- 4/response_probability
+      const <- (qnorm(1 - alpha_test/2) + qnorm(target_power))/stdeffsize
+      value_sample_size <- (const^2)*q*(1/(1 - prob_missing))
+    }
   }else{
-    rho <- NA
-    q <- 4/response_probability
-    const <- (qnorm(1 - alpha_test/2) + qnorm(target_power))/stdeffsize
-    value_sample_size <- (const^2)*q*(1/(1 - prob_missing))
+    if(has_baseline == "yes"){
+      result <- power.t.test(
+        n = NULL,                   # Leave NULL to solve for sample size
+        delta = stdeffsize,         # Standardized difference in means
+        sd = sqrt(1 - rho^2),       # We need to adjust for pre-test
+        sig.level = alpha_test,     # Significance level (Type I error rate, alpha)
+        power = target_power,       # Statistical power (1 - Type II error rate, beta)
+        type = "two.sample",        # Independent two-sample t-test
+        alternative = "two.sided"   # Two-sided test
+      )
+      
+      value_sample_size <- 2*(result$n)*(1/(response_probability))*(1/(1 - prob_missing))
+      
+    }else{
+      rho <- NA
+      
+      result <- power.t.test(
+        n = NULL,                   # Leave NULL to solve for sample size
+        delta = stdeffsize,         # Standardized difference in means
+        sd = 1,                     # We need to adjust for pre-test
+        sig.level = alpha_test,     # Significance level (Type I error rate, alpha)
+        power = target_power,       # Statistical power (1 - Type II error rate, beta)
+        type = "two.sample",        # Independent two-sample t-test
+        alternative = "two.sided"   # Two-sided test
+      )
+      
+      value_sample_size <- 2*(result$n)*(1/(response_probability))*(1/(1 - prob_missing))
+    }
   }
   
   value_sample_size <- ceiling(value_sample_size)
+  # Note that for the comparison of second-stage options in Design 1,
+  # Dr. Kidwell's app also rounds up o the nearest multiple of 2
+  # Dr. Kidwell's app: https://umich-biostat-smartsize.share.connect.posit.cloud/
+  value_sample_size <- round_to(x = value_sample_size, multiple = 2)
   
   # We save inputs and output to facilitate checking whether the reactivity of
   # the app is functioning as expected
@@ -139,20 +255,56 @@ calculate_sample_size_design2_stage2nonresp <- function(design,
                                                         response_probability,
                                                         has_baseline,
                                                         rho,
-                                                        prob_missing)
+                                                        prob_missing,
+                                                        z_statistic = FALSE)
 {
-  if(has_baseline == "yes"){
-    q <- 4/(1 - response_probability)
-    const <- (qnorm(1 - alpha_test/2) + qnorm(target_power))/stdeffsize
-    value_sample_size <- (const^2)*q*(1 - rho^2)*(1/(1 - prob_missing))
+  if(z_statistic == TRUE){
+    if(has_baseline == "yes"){
+      q <- 4/(1 - response_probability)
+      const <- (qnorm(1 - alpha_test/2) + qnorm(target_power))/stdeffsize
+      value_sample_size <- (const^2)*q*(1 - rho^2)*(1/(1 - prob_missing))
+    }else{
+      rho <- NA
+      q <- 4/(1 - response_probability)
+      const <- (qnorm(1 - alpha_test/2) + qnorm(target_power))/stdeffsize
+      value_sample_size <- (const^2)*q*(1/(1 - prob_missing))
+    }
   }else{
-    rho <- NA
-    q <- 4/(1 - response_probability)
-    const <- (qnorm(1 - alpha_test/2) + qnorm(target_power))/stdeffsize
-    value_sample_size <- (const^2)*q*(1/(1 - prob_missing))
+    if(has_baseline == "yes"){
+      result <- power.t.test(
+        n = NULL,                   # Leave NULL to solve for sample size
+        delta = stdeffsize,         # Standardized difference in means
+        sd = sqrt(1 - rho^2),       # We need to adjust for pre-test
+        sig.level = alpha_test,     # Significance level (Type I error rate, alpha)
+        power = target_power,       # Statistical power (1 - Type II error rate, beta)
+        type = "two.sample",        # Independent two-sample t-test
+        alternative = "two.sided"   # Two-sided test
+      )
+      
+      value_sample_size <- 2*(result$n)*(1/(1 - response_probability))*(1/(1 - prob_missing))
+      
+    }else{
+      rho <- NA
+      
+      result <- power.t.test(
+        n = NULL,                   # Leave NULL to solve for sample size
+        delta = stdeffsize,         # Standardized difference in means
+        sd = 1,                     # We need to adjust for pre-test
+        sig.level = alpha_test,     # Significance level (Type I error rate, alpha)
+        power = target_power,       # Statistical power (1 - Type II error rate, beta)
+        type = "two.sample",        # Independent two-sample t-test
+        alternative = "two.sided"   # Two-sided test
+      )
+      
+      value_sample_size <- 2*(result$n)*(1/(1 - response_probability))*(1/(1 - prob_missing))
+    }
   }
   
   value_sample_size <- ceiling(value_sample_size)
+  # Note that for the comparison of second-stage options in Design 2,
+  # Dr. Kidwell's app also rounds up o the nearest multiple of 2
+  # Dr. Kidwell's app: https://umich-biostat-smartsize.share.connect.posit.cloud/
+  value_sample_size <- round_to(x = value_sample_size, multiple = 2)
   
   # We save inputs and output to facilitate checking whether the reactivity of
   # the app is functioning as expected
@@ -180,20 +332,59 @@ calculate_sample_size_design3_stage2nonresp <- function(design,
                                                         response_probability,
                                                         has_baseline,
                                                         rho,
-                                                        prob_missing)
+                                                        prob_missing,
+                                                        z_statistic = FALSE)
 {
-  if(has_baseline == "yes"){
-    q <- 8/(1 - response_probability)
-    const <- (qnorm(1 - alpha_test/2) + qnorm(target_power))/stdeffsize
-    value_sample_size <- (const^2)*q*(1 - rho^2)*(1/(1 - prob_missing))
+  if(z_statistic == TRUE){
+    if(has_baseline == "yes"){
+      q <- 8/(1 - response_probability)
+      const <- (qnorm(1 - alpha_test/2) + qnorm(target_power))/stdeffsize
+      value_sample_size <- (const^2)*q*(1 - rho^2)*(1/(1 - prob_missing))
+    }else{
+      rho <- NA
+      q <- 8/(1 - response_probability)
+      const <- (qnorm(1 - alpha_test/2) + qnorm(target_power))/stdeffsize
+      value_sample_size <- (const^2)*q*(1/(1 - prob_missing))
+    }
   }else{
-    rho <- NA
-    q <- 8/(1 - response_probability)
-    const <- (qnorm(1 - alpha_test/2) + qnorm(target_power))/stdeffsize
-    value_sample_size <- (const^2)*q*(1/(1 - prob_missing))
+    if(has_baseline == "yes"){
+      result <- power.t.test(
+        n = NULL,                   # Leave NULL to solve for sample size
+        delta = stdeffsize,         # Standardized difference in means
+        sd = sqrt(1 - rho^2),       # We need to adjust for pre-test
+        sig.level = alpha_test,     # Significance level (Type I error rate, alpha)
+        power = target_power,       # Statistical power (1 - Type II error rate, beta)
+        type = "two.sample",        # Independent two-sample t-test
+        alternative = "two.sided"  # Two-sided test
+      )
+      
+      # This is going to be more conservative than it needs to be
+      value_sample_size <- 2*2*(result$n)*(1/(1 - response_probability))*(1/(1 - prob_missing))
+      
+    }else{
+      rho <- NA
+      
+      result <- power.t.test(
+        n = NULL,                   # Leave NULL to solve for sample size
+        delta = stdeffsize,         # Standardized difference in means
+        sd = 1,                     # We need to adjust for pre-test
+        sig.level = alpha_test,     # Significance level (Type I error rate, alpha)
+        power = target_power,       # Statistical power (1 - Type II error rate, beta)
+        type = "two.sample",        # Independent two-sample t-test
+        alternative = "two.sided"   # Two-sided test
+      )
+      
+      # This is going to be more conservative than it needs to be
+      value_sample_size <- 2*2*(result$n)*(1/(1 - response_probability))*(1/(1 - prob_missing))
+    }
   }
   
   value_sample_size <- ceiling(value_sample_size)
+  # Note that for the comparison of second-stage options in Design 1,
+  # Dr. Kidwell's rounds up o the nearest multiple of 4
+  # but we round up to the nearest multiple of 2
+  # Dr. Kidwell's app: https://umich-biostat-smartsize.share.connect.posit.cloud/
+  value_sample_size <- round_to(x = value_sample_size, multiple = 2)
   
   # We save inputs and output to facilitate checking whether the reactivity of
   # the app is functioning as expected
@@ -225,17 +416,51 @@ calculate_power_stage1 <- function(design,
                                    response_probability,
                                    has_baseline,
                                    rho,
-                                   prob_missing)
+                                   prob_missing,
+                                   z_statistic = FALSE)
 {
-  if(has_baseline == "yes"){
-    q <- 4
-    const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q * (1 - rho^2))) - qnorm(1 - alpha_test/2)
-    value_power <- pnorm(const)
+  if(z_statistic == TRUE){
+    if(has_baseline == "yes"){
+      q <- 4
+      const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q * (1 - rho^2))) - qnorm(1 - alpha_test/2)
+      value_power <- pnorm(const)
+    }else{
+      rho <- NA
+      q <- 4
+      const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q)) - qnorm(1 - alpha_test/2)
+      value_power <- pnorm(const)
+    }
   }else{
-    rho <- NA
-    q <- 4
-    const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q)) - qnorm(1 - alpha_test/2)
-    value_power <- pnorm(const)
+    if(has_baseline == "yes"){
+      result <- power.t.test(
+        # Target sample size in each arm, assuming equal allocation  
+        n = (1/2)*target_sample_size*(1 - prob_missing),               
+        delta = stdeffsize,         # Standardized difference in means
+        sd = sqrt(1 - rho^2),       # We need to incorporate an adjustment for pre-test
+        sig.level = alpha_test,     # Significance level (Type I error rate, alpha)
+        power = NULL,               # Leave NULL to solve for power
+        type = "two.sample",        # Independent two-sample t-test
+        alternative = "two.sided"   # Two-sided test
+      )
+      
+      value_power <- result$power
+      
+    }else{
+      rho <- NA
+      
+      result <- power.t.test(
+        # Target sample size in each arm, assuming equal allocation  
+        n = (1/2)*target_sample_size*(1 - prob_missing),               
+        delta = stdeffsize,         # Standardized difference in means
+        sd = 1.0,                   # Common standard deviation (it does not really matter what value we set this argument to be)
+        sig.level = alpha_test,     # Significance level (Type I error rate, alpha)
+        power = NULL,               # Leave NULL to solve for power
+        type = "two.sample",        # Independent two-sample t-test
+        alternative = "two.sided"   # Two-sided test
+      )
+      
+      value_power <- result$power
+    }
   }
   
   # We save inputs and output to facilitate checking whether the reactivity of
@@ -264,18 +489,53 @@ calculate_power_design1_stage2nonresp <- function(design,
                                                   response_probability,
                                                   has_baseline,
                                                   rho,
-                                                  prob_missing)
+                                                  prob_missing,
+                                                  z_statistic = FALSE)
 {
-  if(has_baseline == "yes"){
-    q <- 4/(1 - response_probability)
-    const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q * (1 - rho^2))) - qnorm(1 - alpha_test/2)
-    value_power <- pnorm(const)
+  if(z_statistic == TRUE){
+    if(has_baseline == "yes"){
+      q <- 4/(1 - response_probability)
+      const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q * (1 - rho^2))) - qnorm(1 - alpha_test/2)
+      value_power <- pnorm(const)
+    }else{
+      rho <- NA
+      q <- 4/(1 - response_probability)
+      const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q)) - qnorm(1 - alpha_test/2)
+      value_power <- pnorm(const)
+    }
   }else{
-    rho <- NA
-    q <- 4/(1 - response_probability)
-    const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q)) - qnorm(1 - alpha_test/2)
-    value_power <- pnorm(const)
+    if(has_baseline == "yes"){
+      result <- power.t.test(
+        # Target sample size in each arm, assuming equal allocation  
+        n = target_sample_size*(1 - response_probability)*(1 - prob_missing)*(1/2),               
+        delta = stdeffsize,         # Standardized difference in means
+        sd = sqrt(1 - rho^2),       # We need to incorporate an adjustment for pre-test
+        sig.level = alpha_test,     # Significance level (Type I error rate, alpha)
+        power = NULL,               # Leave NULL to solve for power
+        type = "two.sample",        # Independent two-sample t-test
+        alternative = "two.sided"   # Two-sided test
+      )
+      
+      value_power <- result$power
+    }else{
+      rho <- NA
+      
+      result <- power.t.test(
+        # Target sample size in each arm, assuming equal allocation  
+        n = target_sample_size*(1 - response_probability)*(1 - prob_missing)*(1/2),               
+        delta = stdeffsize,         # Standardized difference in means
+        sd = 1,                     # We need to incorporate an adjustment for pre-test
+        sig.level = alpha_test,     # Significance level (Type I error rate, alpha)
+        power = NULL,               # Leave NULL to solve for power
+        type = "two.sample",        # Independent two-sample t-test
+        alternative = "two.sided"   # Two-sided test
+      )
+      
+      value_power <- result$power
+    }
   }
+  
+
   
   # We save inputs and output to facilitate checking whether the reactivity of
   # the app is functioning as expected
@@ -303,17 +563,50 @@ calculate_power_design1_stage2resp <- function(design,
                                                response_probability,
                                                has_baseline,
                                                rho,
-                                               prob_missing)
+                                               prob_missing,
+                                               z_statistic = FALSE)
 {
-  if(has_baseline == "yes"){
-    q <- 4/response_probability
-    const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q * (1 - rho^2))) - qnorm(1 - alpha_test/2)
-    value_power <- pnorm(const)
+  if(z_statistic == TRUE){
+    if(has_baseline == "yes"){
+      q <- 4/response_probability
+      const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q * (1 - rho^2))) - qnorm(1 - alpha_test/2)
+      value_power <- pnorm(const)
+    }else{
+      rho <- NA
+      q <- 4/response_probability
+      const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q)) - qnorm(1 - alpha_test/2)
+      value_power <- pnorm(const)
+    }
   }else{
-    rho <- NA
-    q <- 4/response_probability
-    const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q)) - qnorm(1 - alpha_test/2)
-    value_power <- pnorm(const)
+    if(has_baseline == "yes"){
+      result <- power.t.test(
+        # Target sample size in each arm, assuming equal allocation  
+        n = target_sample_size*response_probability*(1 - prob_missing)*(1/2),               
+        delta = stdeffsize,         # Standardized difference in means
+        sd = sqrt(1 - rho^2),       # We need to incorporate an adjustment for pre-test
+        sig.level = alpha_test,     # Significance level (Type I error rate, alpha)
+        power = NULL,               # Leave NULL to solve for power
+        type = "two.sample",        # Independent two-sample t-test
+        alternative = "two.sided"   # Two-sided test
+      )
+      
+      value_power <- result$power
+    }else{
+      rho <- NA
+      
+      result <- power.t.test(
+        # Target sample size in each arm, assuming equal allocation  
+        n = target_sample_size*response_probability*(1 - prob_missing)*(1/2),               
+        delta = stdeffsize,         # Standardized difference in means
+        sd = 1,                     # We need to incorporate an adjustment for pre-test
+        sig.level = alpha_test,     # Significance level (Type I error rate, alpha)
+        power = NULL,               # Leave NULL to solve for power
+        type = "two.sample",        # Independent two-sample t-test
+        alternative = "two.sided"   # Two-sided test
+      )
+      
+      value_power <- result$power
+    }
   }
   
   # We save inputs and output to facilitate checking whether the reactivity of
@@ -342,17 +635,51 @@ calculate_power_design2_stage2nonresp <- function(design,
                                                   response_probability,
                                                   has_baseline,
                                                   rho,
-                                                  prob_missing)
+                                                  prob_missing,
+                                                  z_statistic = FALSE)
 {
-  if(has_baseline == "yes"){
-    q <- 4/(1 - response_probability)
-    const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q * (1 - rho^2))) - qnorm(1 - alpha_test/2)
-    value_power <- pnorm(const)
+  if(z_statistic == TRUE){
+    if(has_baseline == "yes"){
+      q <- 4/(1 - response_probability)
+      const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q * (1 - rho^2))) - qnorm(1 - alpha_test/2)
+      value_power <- pnorm(const)
+    }else{
+      rho <- NA
+      q <- 4/(1 - response_probability)
+      const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q)) - qnorm(1 - alpha_test/2)
+      value_power <- pnorm(const)
+    }
   }else{
-    rho <- NA
-    q <- 4/(1 - response_probability)
-    const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q)) - qnorm(1 - alpha_test/2)
-    value_power <- pnorm(const)
+    if(has_baseline == "yes"){
+      result <- power.t.test(
+        # Target sample size in each arm, assuming equal allocation  
+        n = target_sample_size*(1 - response_probability)*(1 - prob_missing)*(1/2),               
+        delta = stdeffsize,         # Standardized difference in means
+        sd = sqrt(1 - rho^2),       # We need to incorporate an adjustment for pre-test
+        sig.level = alpha_test,     # Significance level (Type I error rate, alpha)
+        power = NULL,               # Leave NULL to solve for power
+        type = "two.sample",        # Independent two-sample t-test
+        alternative = "two.sided"   # Two-sided test
+      )
+      
+      value_power <- result$power
+      
+    }else{
+      rho <- NA
+      
+      result <- power.t.test(
+        # Target sample size in each arm, assuming equal allocation  
+        n = target_sample_size*(1 - response_probability)*(1 - prob_missing)*(1/2),               
+        delta = stdeffsize,         # Standardized difference in means
+        sd = 1,                     # We need to incorporate an adjustment for pre-test
+        sig.level = alpha_test,     # Significance level (Type I error rate, alpha)
+        power = NULL,               # Leave NULL to solve for power
+        type = "two.sample",        # Independent two-sample t-test
+        alternative = "two.sided"   # Two-sided test             
+      )
+      
+      value_power <- result$power
+    }
   }
   
   # We save inputs and output to facilitate checking whether the reactivity of
@@ -381,17 +708,50 @@ calculate_power_design3_stage2nonresp <- function(design,
                                                   response_probability,
                                                   has_baseline,
                                                   rho,
-                                                  prob_missing)
+                                                  prob_missing,
+                                                  z_statistic = FALSE)
 {
-  if(has_baseline == "yes"){
-    q <- 8/(1 - response_probability)
-    const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q * (1 - rho^2))) - qnorm(1 - alpha_test/2)
-    value_power <- pnorm(const)
+  if(z_statistic == TRUE){
+    if(has_baseline == "yes"){
+      q <- 8/(1 - response_probability)
+      const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q * (1 - rho^2))) - qnorm(1 - alpha_test/2)
+      value_power <- pnorm(const)
+    }else{
+      rho <- NA
+      q <- 8/(1 - response_probability)
+      const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q)) - qnorm(1 - alpha_test/2)
+      value_power <- pnorm(const)
+    }
   }else{
-    rho <- NA
-    q <- 8/(1 - response_probability)
-    const <- stdeffsize*sqrt((target_sample_size*(1 - prob_missing)) / (q)) - qnorm(1 - alpha_test/2)
-    value_power <- pnorm(const)
+    if(has_baseline == "yes"){
+      result <- power.t.test(
+        # Target sample size in each arm, assuming equal allocation  
+        n = (1/2)*target_sample_size*(1 - response_probability)*(1 - prob_missing)*(1/2),               
+        delta = stdeffsize,         # Standardized difference in means
+        sd = sqrt(1 - rho^2),       # We need to incorporate an adjustment for pre-test
+        sig.level = alpha_test,     # Significance level (Type I error rate, alpha)
+        power = NULL,               # Leave NULL to solve for power
+        type = "two.sample",        # Independent two-sample t-test
+        alternative = "two.sided"   # Two-sided test
+      )
+      
+      value_power <- result$power
+    }else{
+      rho <- NA
+      
+      result <- power.t.test(
+        # Target sample size in each arm, assuming equal allocation  
+        n = (1/2)*target_sample_size*(1 - response_probability)*(1 - prob_missing)*(1/2),               
+        delta = stdeffsize,         # Standardized difference in means
+        sd = 1,                     # We need to incorporate an adjustment for pre-test
+        sig.level = alpha_test,     # Significance level (Type I error rate, alpha)
+        power = NULL,               # Leave NULL to solve for power
+        type = "two.sample",        # Independent two-sample t-test
+        alternative = "two.sided"   # Two-sided test
+      )
+      
+      value_power <- result$power
+    }
   }
   
   # We save inputs and output to facilitate checking whether the reactivity of
@@ -518,7 +878,7 @@ input_cards <- list(
                    tabPanel("sampsize",
                             h6("Target power"),
                             rHandsontableOutput("target_power"),
-                            tags$span(class = "field-note", "Corresponds to 80% target power")
+                            tags$span(class = "field-note", textOutput("target_power_note"))
                    ),
                    tabPanel("power",
                             h6("Target total enrolled participants"),
@@ -683,7 +1043,7 @@ output_cards <- list(
        p(class = "text-muted",
          "(c) 2026, d3Center, University of Michigan"),
        p(strong("Funding: This work was supported by NIH awards P50 DA 054039 and NIH R01 DA 039901 from the National Institute on Drug Abuse.")),
-       
+       p("Please send any feedback or issues to d3center-code@umich.edu"),
        # target = "_blank": Forces the link to open in a new browser tab so users don't accidentally navigate away from our app
        p("For a version for pilot studies see",
          tags$a("here", href = "https://d3center.shinyapps.io/SMART_Pilot_Sample_Size/", target = "_blank"),
@@ -860,8 +1220,8 @@ server <- function(input, output, session) {
                   rowHeaders = FALSE) %>%
       hot_validate_numeric(
         cols = 1,
-        min = 0.0001,          # Minimum allowed value (inclusive)
-        max = 0.9999,          # Maximum allowed value (inclusive)
+        min = 0.0000,          # Minimum allowed value (inclusive)
+        max = 1.0000,          # Maximum allowed value (inclusive)
         allowInvalid = FALSE
       )
   })
@@ -900,8 +1260,8 @@ server <- function(input, output, session) {
                   rowHeaders = FALSE) %>%
       hot_validate_numeric(
         cols = 1,
-        min = 0.0001,          # Minimum allowed value (inclusive)
-        max = 0.9999,          # Maximum allowed value (inclusive)
+        min = 0.0000,          # Minimum allowed value (inclusive)
+        max = 1.0000,          # Maximum allowed value (inclusive)
         allowInvalid = FALSE
       )
   })
@@ -1211,6 +1571,17 @@ server <- function(input, output, session) {
     }else{
       list_output <- react_calculate_power()
       paste("Corresponds to a ", round(list_output$dat_input_and_output$TypeOneErrorRate*100, 0), "% significance level",sep = "")
+    }
+  })
+  
+  output$target_power_note <- renderText({
+    
+    if(input$need == "sampsize"){
+      list_output <- react_calculate_sample_size()
+      paste("Corresponds to a target power of ", round(list_output$dat_input_and_output$Power*100, 0), "%",sep = "")
+    }else{
+      list_output <- react_calculate_power()
+      paste("Corresponds to a target power of ", round(list_output$dat_input_and_output$Power*100, 0), "%",sep = "")
     }
   })
   
